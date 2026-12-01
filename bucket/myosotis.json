@@ -1,12 +1,12 @@
 {
-    "version": "1.0.1",
+    "version": "1.0.2",
     "description": "Capture, scribble, and paste. A small native Windows screenshot annotation app.",
     "homepage": "https://github.com/nekoium/Myosotis",
     "license": "MIT",
     "architecture": {
         "64bit": {
-            "url": "https://github.com/nekoium/Myosotis/releases/download/v1.0.1/Myosotis-1.0.1-windows-x64.zip",
-            "hash": "60832e0794d897a40f2bbf23cf98f5d3a15651990edd102a9637dff2dce1e2c4"
+            "url": "https://github.com/nekoium/Myosotis/releases/download/v1.0.2/Myosotis-1.0.2-windows-x64.zip",
+            "hash": "d376fddb44f45ae76e4185689f976eeed87a419e55a1a930d875b129db01d14f"
         }
     },
     "extract_dir": "Myosotis",
