@@ -96,7 +96,6 @@ fn configured_tool_keys_and_guidance_use_the_same_bindings() {
         );
     }
     assert!(app.input_hints.toolbar[1].contains("W"));
-    assert!(app.input_hints.selection.ends_with("C cancel"));
     assert!(app.input_hints.workflow.contains("C cancel"));
     assert!(app.input_hints.workflow.ends_with("Shift lock"));
 }

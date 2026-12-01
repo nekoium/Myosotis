@@ -107,7 +107,6 @@ struct InputHints {
     toolbar: [String; 6],
     workflow: String,
     locked_workflow: String,
-    selection: String,
 }
 impl InputHints {
     fn new(bindings: &Bindings) -> Self {
@@ -115,14 +114,30 @@ impl InputHints {
             toolbar: [
                 format!("Pen · {} · Hold Space to draw", bindings.label(Action::Pen)),
                 format!("Arrow · {} · Drag to point", bindings.label(Action::Arrow)),
-                format!("Rectangle · {} · Drag to outline", bindings.label(Action::Rectangle)),
-                format!("Numbered mark · {} · Click to place", bindings.label(Action::Number)),
-                format!("Copy image and close · {} or Enter", bindings.label(Action::Copy)),
+                format!(
+                    "Rectangle · {} · Drag to outline",
+                    bindings.label(Action::Rectangle)
+                ),
+                format!(
+                    "Numbered mark · {} · Click to place",
+                    bindings.label(Action::Number)
+                ),
+                format!(
+                    "Copy image and close · {} or Enter",
+                    bindings.label(Action::Copy)
+                ),
                 format!("Cancel capture · {}", bindings.label(Action::Cancel)),
             ],
-            workflow: format!("Double-click or {} to copy · {} undo · {} cancel · Shift lock", bindings.label(Action::Copy), bindings.label(Action::Undo), bindings.label(Action::Cancel)),
-            locked_workflow: format!("Canvas locked · Shift unlock · {} undo · Toolbar to copy or cancel", bindings.label(Action::Undo)),
-            selection: format!("Myosotis · Drag to capture · Right-drag for white canvas · Click for monitor · {} cancel", bindings.label(Action::Cancel)),
+            workflow: format!(
+                "Double-click or {} to copy · {} undo · {} cancel · Shift lock",
+                bindings.label(Action::Copy),
+                bindings.label(Action::Undo),
+                bindings.label(Action::Cancel)
+            ),
+            locked_workflow: format!(
+                "Canvas locked · Shift unlock · {} undo · Toolbar to copy or cancel",
+                bindings.label(Action::Undo)
+            ),
         }
     }
 }
@@ -700,7 +715,7 @@ impl App {
             } else if self.doc.selection.is_some() {
                 &self.input_hints.workflow
             } else {
-                &self.input_hints.selection
+                ""
             };
             let result = self.renderer.as_ref().map(|r| {
                 r.paint(
