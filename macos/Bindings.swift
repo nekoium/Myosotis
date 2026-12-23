@@ -51,6 +51,38 @@ struct Bindings: Codable, Equatable {
   }
 }
 
+protocol PreferenceStore: AnyObject {
+  func bool(forKey key: String) -> Bool
+  func data(forKey key: String) -> Data?
+  func set(_ value: Any?, forKey key: String)
+}
+extension UserDefaults: PreferenceStore {}
+
+struct Preferences {
+  let store: PreferenceStore
+  var dark: Bool {
+    get { !store.bool(forKey: "light") }
+    nonmutating set { store.set(!newValue, forKey: "light") }
+  }
+  var save: Bool {
+    get { store.bool(forKey: "save") }
+    nonmutating set { store.set(newValue, forKey: "save") }
+  }
+  var bindings: Bindings {
+    guard let data = store.data(forKey: "bindings"),
+      let keys = try? JSONDecoder().decode(Bindings.self, from: data), keys.valid
+    else { return Bindings() }
+    return keys
+  }
+  func update(_ next: Bindings, install: (Bindings) -> Bool) -> Bool {
+    guard next.valid, let data = try? JSONEncoder().encode(next), install(next) else {
+      return false
+    }
+    store.set(data, forKey: "bindings")
+    return true
+  }
+}
+
 final class HotKey {
   private var current: EventHotKeyRef?
   private var serial: UInt32 = 0
@@ -78,13 +110,15 @@ final class HotKey {
 }
 
 final class Schema: NSPanel {
-  let hotKey: HotKey
+  private var bindings: Bindings
+  private let install: (Bindings) -> Bool
   private var buttons: [NSButton] = []
   private var recording: Int?
   private let resetButton = NSButton()
   override var canBecomeKey: Bool { true }
-  init(_ hotKey: HotKey) {
-    self.hotKey = hotKey
+  init(bindings: Bindings, install: @escaping (Bindings) -> Bool) {
+    self.bindings = bindings
+    self.install = install
     super.init(
       contentRect: CGRect(x: 0, y: 0, width: 344, height: 294), styleMask: [.borderless],
       backing: .buffered, defer: false)
@@ -131,12 +165,12 @@ final class Schema: NSPanel {
     center()
   }
   private func refresh() {
-    for b in buttons { b.title = b.tag == recording ? "…" : hotKey.bindings.label(b.tag) }
-    resetButton.isEnabled = hotKey.bindings != Bindings()
+    for b in buttons { b.title = b.tag == recording ? "…" : bindings.label(b.tag) }
+    resetButton.isEnabled = bindings != Bindings()
   }
   private func save(_ next: Bindings) {
-    guard let data = try? JSONEncoder().encode(next), hotKey.install(next) else { return }
-    UserDefaults.standard.set(data, forKey: "bindings")
+    guard install(next) else { return }
+    bindings = next
     recording = nil
     refresh()
   }
@@ -172,7 +206,7 @@ final class Schema: NSPanel {
       }
       if let recording {
         if recording == Action.capture.rawValue && e.type == .flagsChanged { return }
-        var next = hotKey.bindings
+        var next = bindings
         next.record(recording, event: e)
         save(next)
         return

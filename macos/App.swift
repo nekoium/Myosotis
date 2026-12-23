@@ -11,14 +11,16 @@ func warn(_ text: String) {
 
 @MainActor final class Resident: NSObject, NSApplicationDelegate {
   private let hotKey = HotKey()
-  private lazy var schema = Schema(hotKey)
-  private let defaults = UserDefaults.standard
-  private var dark: Bool { !defaults.bool(forKey: "light") }
+  private let preferences = Preferences(store: UserDefaults.standard)
+  private lazy var schema = Schema(bindings: hotKey.bindings) { [preferences, hotKey] next in
+    preferences.update(next, install: hotKey.install)
+  }
+  private var dark: Bool { preferences.dark }
   private var status: NSStatusItem!
   private var previous: NSRunningApplication?
   private var windows: [CaptureWindow] = []
   private var capturing = false
-  private weak var selected: Overlay?
+  private let route = CaptureRoute()
   private var output: Output?
   private var boardVersion = -1
   private var mouseMonitor: Any?
@@ -32,10 +34,7 @@ func warn(_ text: String) {
         DispatchQueue.main.async { (NSApp.delegate as? Resident)?.capture() }
         return noErr
       }, 1, &spec, nil, nil)
-    let saved =
-      defaults.data(forKey: "bindings").flatMap {
-        try? JSONDecoder().decode(Bindings.self, from: $0)
-      } ?? Bindings()
+    let saved = preferences.bindings
     guard result == noErr, hotKey.install(saved) || hotKey.install(Bindings()) else {
       warn("Capture shortcut unavailable. Quit another Myosotis instance or free Control-Option-S.")
       NSApp.terminate(nil)
@@ -73,7 +72,7 @@ func warn(_ text: String) {
       add(
         state == .requiresApproval ? "Start at login (Approval required)" : "Start at login",
         #selector(login), state == .enabled || state == .requiresApproval)
-      add("Save to local", #selector(toggleSave), defaults.bool(forKey: "save"))
+      add("Save to local", #selector(toggleSave), preferences.save)
       menu.addItem(.separator())
       add("Quit", #selector(quit))
       menu.popUp(positioning: nil, at: NSPoint(x: 0, y: -4), in: status.button)
@@ -88,7 +87,7 @@ func warn(_ text: String) {
     NSApp.activate()
     schema.makeKeyAndOrderFront(nil)
   }
-  @objc private func theme() { defaults.set(dark, forKey: "light") }
+  @objc private func theme() { preferences.dark.toggle() }
   @objc private func login() {
     do {
       let service = SMAppService.mainApp
@@ -99,7 +98,7 @@ func warn(_ text: String) {
       }
     } catch { warn("Could not change Start at login. Check Login Items in System Settings.") }
   }
-  @objc private func toggleSave() { defaults.set(!defaults.bool(forKey: "save"), forKey: "save") }
+  @objc private func toggleSave() { preferences.save.toggle() }
   @objc private func quit() { NSApp.terminate(nil) }
   func applicationWillTerminate(_ notification: Notification) {
     Output.jobs.wait()
@@ -159,28 +158,18 @@ func warn(_ text: String) {
         let canvas = Canvas(
           size: screen.frame.size, scale: screen.backingScaleFactor, frozen: image)
       else { continue }
-      let w = CaptureWindow(
-        contentRect: screen.frame, styleMask: .borderless, backing: .buffered, defer: false)
-      w.isReleasedWhenClosed = false
-      w.level = .screenSaver
-      w.hasShadow = false
-      w.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
-      w.acceptsMouseMovedEvents = true
-      let view = Overlay(
-        canvas: canvas, bindings: hotKey.bindings, dark: dark,
-        frame: CGRect(origin: .zero, size: screen.frame.size))
-      view.claim = { [weak self, weak view] in
-        guard let self, let view else { return false }
-        if self.selected == nil { self.selected = view }
-        self.selected?.window?.makeKey()
-        return self.selected === view
+      let w = CaptureWindow.make(
+        frame: screen.frame, canvas: canvas, bindings: hotKey.bindings, dark: dark)
+      let view = w.overlay
+      view.claim = { [weak self, weak w] in
+        guard let self, let w, self.route.claim(w) else { return false }
+        w.makeKey()
+        return true
       }
       view.gesture.complete = { [weak self, weak view] copy in
         guard let self, let view else { return }
         if copy { self.copy(view.gesture.canvas) } else { self.closeCapture() }
       }
-      w.contentView = view
-      w.makeFirstResponder(view)
       windows.append(w)
     }
     guard !windows.isEmpty else {
@@ -197,7 +186,7 @@ func warn(_ text: String) {
       .mouseMoved, .leftMouseDown, .rightMouseDown,
     ]) { [weak self] e in
       if let self, let w = e.window as? CaptureWindow {
-        let target = self.selected?.window ?? w
+        let target = self.route.target(w)
         if !target.isKeyWindow { target.makeKey() }
         if target !== w && e.type != .mouseMoved { return nil }
       }
@@ -211,7 +200,7 @@ func warn(_ text: String) {
       return
     }
     let next = Output(image)
-    guard next.publish() else {
+    guard next.publish(to: .general) else {
       NSSound.beep()
       return
     }
@@ -221,7 +210,9 @@ func warn(_ text: String) {
     output = next
     boardVersion = NSPasteboard.general.changeCount
     closeCapture()
-    next.prepare(save: defaults.bool(forKey: "save"))
+    next.prepare(saveTo: preferences.save ? Output.screenshots : nil) {
+      DispatchQueue.main.async { warn("Copied, but could not save to Pictures/Screenshots.") }
+    }
   }
   func applicationDidChangeScreenParameters(_ notification: Notification) {
     if !windows.isEmpty { closeCapture() }
@@ -234,7 +225,7 @@ func warn(_ text: String) {
     if !windows.isEmpty { NSCursor.pop() }
     for w in windows { w.orderOut(nil) }
     windows.removeAll()
-    selected = nil
+    route.reset()
     capturing = false
     if let previous, previous != .current { previous.activate(options: []) }
     previous = nil

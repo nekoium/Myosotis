@@ -42,25 +42,27 @@ final class Output: NSObject, NSPasteboardItemDataProvider {
     if png == nil { png = encode(image, as: .png) }
     return png
   }
-  func publish() -> Bool {
+  func publish(to board: NSPasteboard) -> Bool {
     let item = NSPasteboardItem()
     guard item.setDataProvider(self, forTypes: [.png, .tiff]) else { return false }
-    let board = NSPasteboard.general
     board.clearContents()
     return board.writeObjects([item])
   }
-  func prepare(save: Bool) {
+  static func screenshots() throws -> URL {
+    let pictures = try FileManager.default.url(
+      for: .picturesDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
+    return pictures.appendingPathComponent("Screenshots")
+  }
+  func prepare(saveTo folder: (() throws -> URL)?, onFailure: @escaping () -> Void) {
     let date = Date()
     queue.async(group: Self.jobs) { [self] in
       let data = encodedPNG()
-      guard save else { return }
+      guard let folder else { return }
       do {
         guard let data else { throw CocoaError(.fileWriteUnknown) }
-        let pictures = try FileManager.default.url(
-          for: .picturesDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
-        _ = try savePNG(data, folder: pictures.appendingPathComponent("Screenshots"), date: date)
+        _ = try savePNG(data, folder: folder(), date: date)
       } catch {
-        DispatchQueue.main.async { warn("Copied, but could not save to Pictures/Screenshots.") }
+        onFailure()
       }
     }
   }

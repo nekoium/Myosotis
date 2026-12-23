@@ -12,8 +12,9 @@ let symbols = [
 final class Gesture {
   private struct Tap {
     let source: Source, point: CGPoint, time: Double
-    func matches(_ next: Tap) -> Bool {
-      source == next.source && next.time - time <= 0.25 && distance(next.point) <= 5
+    func matches(_ next: Tap, scale: CGFloat) -> Bool {
+      source == next.source && (0...0.25).contains(next.time - time)
+        && distance(next.point) < 6 * scale
     }
     func distance(_ p: CGPoint) -> CGFloat { abs(point.x - p.x) + abs(point.y - p.y) }
   }
@@ -63,7 +64,8 @@ final class Gesture {
   func down(_ p: CGPoint, source: Source, time: Double, pressure: Float = -1, armed: UInt8 = 0) {
     guard !busy else { return }
     let tap = Tap(source: source, point: p, time: time)
-    if !locked, source != .secondary, armed == 0, pending?.matches(tap) == true {
+    if !locked, source != .secondary, armed == 0, pending?.matches(tap, scale: canvas.scale) == true
+    {
       ink_finish(ink, true)
       pending = nil
       complete(true)
@@ -108,7 +110,9 @@ final class Gesture {
       canvas.select(preview ?? canvas.bounds, blank: blankPreview)
       preview = nil
     }
-    if !dragged && !locked && resizing == 0 && source != .secondary {
+    if selected && !dragged && !locked && resizing == 0 && source != .secondary
+      && tap.matches(Tap(source: source, point: p, time: time), scale: canvas.scale)
+    {
       pending = tap
     } else {
       commit()
