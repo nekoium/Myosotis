@@ -11,7 +11,7 @@ Make visual feedback for coding agents faster to communicate: invoke from anywhe
 - **Blazing fast is the first principle.** Responsiveness takes precedence over visual effects, feature additions, and portability. No aesthetic improvement justifies slower drawing, invocation, or completion.
 - Available through a global hotkey.
 - Minimal, clean interface that does not interrupt the current workflow.
-- Windows first; macOS and Linux support planned.
+- Windows first; native macOS source preview, Linux planned.
 - Clipboard output; no direct agent integration required.
 
 ## Interaction design
@@ -81,7 +81,7 @@ Use a shared Rust core with native implementations for each platform. Share the 
 - Capture, permissions, global shortcuts, clipboard formats, and mouse/stylus input.
 - Rendering, text, and image encoding using operating-system facilities.
 - Windows: Rust with Win32 and Direct2D / DirectWrite through the `windows` crate. The MVP captures SDR desktop pixels through GDI and encodes PNG through Windows Imaging Component. Clipboard output includes CF_DIB and PNG.
-- macOS: native AppKit / Core Graphics integration; exact language bindings to be validated.
+- macOS ([#26](https://github.com/nekoium/Myosotis/issues/26)): Swift/AppKit and Core Graphics over a C ABI to the same Rust document and Natural stroke implementation. ScreenCaptureKit captures each display before showing overlays. Start with Control+Option+S and choose one display with the first selection; dragging does not span displays. If access is absent, offer a white canvas, an explicit access request or cancellation. A menu-bar flower hosts Input schema and the secondary-click settings menu. Use native user defaults and login items, and offer PNG and TIFF on the pasteboard. See [macOS scope and validation](docs/MACOS.md).
 - Linux: native window-system integration and desktop portals; packaging and desktop support baseline to be validated.
 
 ### Reasons
@@ -211,4 +211,4 @@ Unresolved problems, candidate approaches, and implementation discussion belong 
 
 This document records the product design and native architecture decision. The Windows MVP now implements the capture → annotate → clipboard workflow, resident tray integration, and the interaction defaults above. The document model is platform-independent Rust; Windows API calls are isolated in `src/windows/`. Release builds statically link the C runtime and embed an application icon, version information, and a per-monitor DPI awareness manifest. `tools/Package.ps1` builds the complete portable package and enforces the download and installed size budgets.
 
-The earlier Python implementation remains locally as an interaction reference. Native macOS and Linux implementations, stylus eraser support, real stylus qualification, full toolbar accessibility, HDR handling, and broad multi-monitor validation remain future work. Windows integration and performance evidence are recorded in `docs/VALIDATION.md`.
+The earlier Python implementation remains locally as an interaction reference. The native macOS preview still needs interactive qualification. Linux implementation, stylus eraser support, real stylus qualification, full toolbar accessibility, HDR handling, and broad multi-monitor validation remain future work. Windows integration and performance evidence are recorded in `docs/VALIDATION.md`.

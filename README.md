@@ -20,7 +20,9 @@ The default dark toolbar stays consistent across light and dark screenshots. The
 
 <img src="docs/images/input-schema-light.png" width="344" alt="Input schema: capture, drawing, copy, and history shortcuts">
 
-The native MVP supports **Windows 11 x64**. Download [version 1.0.2](https://github.com/nekoium/Myosotis/releases/tag/v1.0.2), extract the ZIP, and run `Myosotis/myosotis.exe`. It is a portable app using Windows graphics and image facilities; no additional application runtime is required. The executable is currently unsigned. macOS and Linux are planned.
+The native MVP supports **Windows 11 x64**. Download [version 1.0.2](https://github.com/nekoium/Myosotis/releases/tag/v1.0.2), extract the ZIP, and run `Myosotis/myosotis.exe`. It is a portable app using Windows graphics and image facilities; no additional application runtime is required. The executable is currently unsigned. Linux is planned.
+
+**macOS 14+ (source preview):** [Build the native menu-bar app](docs/MACOS.md) and invoke with **Control+Option+S**. Screen Recording access is needed for screenshots, not white canvases. The Windows downloads, settings paths and release claims below do not apply to this preview.
 
 ### Install with Scoop
 
