@@ -9,6 +9,39 @@ func warn(_ text: String) {
   alert.runModal()
 }
 
+// Use the app flower's five Bézier petals, but leave the center and background transparent.
+private func statusFlower() -> NSImage {
+  let image = NSImage(size: NSSize(width: 18, height: 18), flipped: false) { bounds in
+    guard let context = NSGraphicsContext.current?.cgContext else { return false }
+    context.saveGState()
+    defer { context.restoreGState() }
+    context.addRect(bounds)
+    context.addEllipse(in: bounds.insetBy(dx: 7, dy: 7))
+    context.clip(using: .evenOdd)
+    context.translateBy(x: bounds.midX, y: bounds.midY)
+    context.scaleBy(x: 0.083, y: -0.083)
+    context.setFillColor(CGColor(gray: 0, alpha: 1))
+    for _ in 0..<5 {
+      context.move(to: CGPoint(x: -13, y: -4))
+      context.addCurve(
+        to: CGPoint(x: -34, y: -87), control1: CGPoint(x: -48, y: -28),
+        control2: CGPoint(x: -51, y: -62))
+      context.addCurve(
+        to: CGPoint(x: 41, y: -76), control1: CGPoint(x: -13, y: -115),
+        control2: CGPoint(x: 35, y: -103))
+      context.addCurve(
+        to: CGPoint(x: -13, y: -4), control1: CGPoint(x: 49, y: -48),
+        control2: CGPoint(x: 28, y: -12))
+      context.closePath()
+      context.rotate(by: 2 * .pi / 5)
+    }
+    context.fillPath()
+    return true
+  }
+  image.isTemplate = true
+  return image
+}
+
 @MainActor final class Resident: NSObject, NSApplicationDelegate {
   private let hotKey = HotKey()
   private let preferences = Preferences(store: UserDefaults.standard)
@@ -41,9 +74,7 @@ func warn(_ text: String) {
       return
     }
     status = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-    let icon = NSApp.applicationIconImage.copy() as! NSImage
-    icon.size = NSSize(width: 18, height: 18)
-    status.button?.image = icon
+    status.button?.image = statusFlower()
     status.button?.target = self
     status.button?.action = #selector(clicked)
     status.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
